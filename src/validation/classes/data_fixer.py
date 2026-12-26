@@ -167,6 +167,7 @@ class ADTDataFixer(DataFixer):
                 html_files, config.start_page, config.end_page
             )
 
+        dry_run = kwargs.get("dry_run", False)
         total_fixes = 0
         json_files_updated = set()
 
@@ -174,7 +175,7 @@ class ADTDataFixer(DataFixer):
             try:
                 self._log(f"Processing HTML file: {html_file}")
                 page_result = self.fix_page(
-                    self.validator._extract_page_number(html_file), html_file
+                    self.validator._extract_page_number(html_file), html_file, dry_run=dry_run
                 )
                 if page_result.get("fixes", 0) > 0:
                     total_fixes += page_result["fixes"]
@@ -196,10 +197,10 @@ class ADTDataFixer(DataFixer):
             result.success = False
 
         # Save updated JSON files
-        if json_files_updated and not kwargs.get("dry_run", False):
+        if json_files_updated and not dry_run:
             self._save_json_files(target_dir, json_files_updated)
 
-        self._format_pending_html_files(dry_run=kwargs.get("dry_run", False))
+        self._format_pending_html_files(dry_run=dry_run)
 
         result.metadata = {
             "total_files": len(html_files),
@@ -224,7 +225,9 @@ class ADTDataFixer(DataFixer):
 
         return result
 
-    def fix_page(self, page_number: int, page_path: Path) -> Dict[str, Any]:
+    def fix_page(
+        self, page_number: int, page_path: Path, *, dry_run: bool = False
+    ) -> Dict[str, Any]:
         """Fix issues in a single HTML page."""
         try:
             with open(page_path, "r", encoding="utf-8") as f:
@@ -248,7 +251,7 @@ class ADTDataFixer(DataFixer):
                         json_files_updated.update(updated_languages)
 
             # Save HTML file if changes were made
-            if fixes > 0:
+            if fixes > 0 and not dry_run:
                 rendered_html = self._render_html(soup)
                 with open(page_path, "w", encoding="utf-8") as f:
                     f.write(rendered_html)
